@@ -151,25 +151,28 @@ DISK_LABEL := $(OS_PREFIX_UPPER)_$(DISK_DATE_FORMAT)
 
 BOOT_HYBRID := $(LOCAL_PATH)/boot_hybrid.img
 iso_dir := $(PRODUCT_OUT)/iso
-$(iso_dir): $(shell find $(LOCAL_PATH)/iso -type f | sort -r) | $(ACP)
-	$(hide) rm -rf $@
-	$(ACP) -pr $(dir $<) $@
-	$(hide) sed -i "s|OS_TITLE|$(if $(RELEASE_OS_TITLE),$(RELEASE_OS_TITLE),Android-x86)|" $@/boot/grub/grub.cfg
-	$(hide) sed -i "s|BlissOSLive|$(OS_LABEL)|" $@/boot/grub/grub.cfg
-	$(hide) sed -i "s|CMDLINE|$(BOARD_KERNEL_CMDLINE)|" $@/boot/grub/grub.cfg
-	$(hide) sed -i "s|VER|$(VER)|" $@/boot/grub/grub.cfg
-	$(hide) echo "$(BOARD_KERNEL_CMDLINE)" > $@/cmdline.txt
+iso_stamp := $(iso_dir)/.stamp
+# Ninja rejects directory outputs; use a stamp file and still stage the dir.
+$(iso_stamp): $(shell find $(LOCAL_PATH)/iso -type f | sort -r) | $(ACP)
+	$(hide) rm -rf $(iso_dir)
+	$(ACP) -pr $(dir $<) $(iso_dir)
+	$(hide) sed -i "s|OS_TITLE|$(if $(RELEASE_OS_TITLE),$(RELEASE_OS_TITLE),Android-x86)|" $(iso_dir)/boot/grub/grub.cfg
+	$(hide) sed -i "s|BlissOSLive|$(DISK_LABEL)|" $(iso_dir)/boot/grub/grub.cfg
+	$(hide) sed -i "s|CMDLINE|$(BOARD_KERNEL_CMDLINE)|" $(iso_dir)/boot/grub/grub.cfg
+	$(hide) sed -i "s|VER|$(VER)|" $(iso_dir)/boot/grub/grub.cfg
+	$(hide) echo "$(BOARD_KERNEL_CMDLINE)" > $(iso_dir)/cmdline.txt
+	$(hide) touch $@
 
 # los-tv: keep the historical LineageOS-style artefact name
 # (BassOS/"lineout" branding is upstream; project is LineageOS TV).
 ISO_IMAGE := $(PRODUCT_OUT)/lineage-$(LINEAGE_VERSION).iso
-$(ISO_IMAGE): $(iso_dir) $(BUILT_IMG)
+$(ISO_IMAGE): $(iso_stamp) $(BUILT_IMG)
 	@echo ----- Making iso image ------
 	PATH="/sbin:/usr/sbin:/bin:/usr/bin"; \
 	xorriso -as mkisofs -graft-points --modification-date=$(MOD_DATE) -b /boot/grub/i386-pc/eltorito.img \
 		-no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info --grub2-mbr $(BOOT_HYBRID) \
 		--efi-boot efi.img -efi-boot-part --efi-boot-image \
-		--protective-msdos-label -o $@ $^ --sort-weight 0 / --sort-weight 1 /boot \
+		--protective-msdos-label -o $@ $(iso_dir) $(BUILT_IMG) --sort-weight 0 / --sort-weight 1 /boot \
 		-V "$(DISK_LABEL)"
 	$(hide) $(SHA256) $(ISO_IMAGE) | sed "s|$(PRODUCT_OUT)/||" > $(ISO_IMAGE).sha256sum
 	@echo "Package Complete: $(ISO_IMAGE)" >&2
