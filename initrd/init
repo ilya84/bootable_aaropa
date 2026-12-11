@@ -470,7 +470,7 @@ fi
 # модулей нет, поэтому грузим их из initrd до switch_root; firmware тоже в initrd.
 if [ "$RCVRY" ]; then
 	for _m in mdio-bus libphy fixed_phy fwnode_mdio of_mdio mdio_devres realtek r8169 cdc_ether cdc_ncm ax88179_178a r8152; do
-		/bin/insmod "/lib/modules/6.18.21-zenith+/$_m.ko" 2>/dev/null || true
+		/bin/insmod "/lib/modules/6.18.67-zenith+/$_m.ko" 2>/dev/null || true
 	done
 fi
 
